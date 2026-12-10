@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix metro",
+  "description": "Imported from GitHub: 228r1a04c6/metro",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,299 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Helpers
+    // =========================================================================
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'nagarajuvajinepalli955@gmail.com'
+      );
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints (Validation Synchronicity with Blueprint)
+    // =========================================================================
+
+    function isValidStation(data) {
+      return data.keys().hasAll(['id', 'name', 'lineId', 'stationNo', 'km', 'isInterchange', 'isTerminus', 'facilities']) &&
+        data.keys().hasOnly(['id', 'name', 'lineId', 'stationNo', 'km', 'isInterchange', 'isTerminus', 'facilities', 'mapLabel']) &&
+        isValidId(data.id) &&
+        data.id.size() <= 80 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.lineId in ['red', 'blue', 'green'] &&
+        data.stationNo is number && data.stationNo >= 1 && data.stationNo <= 50 &&
+        data.km is number && data.km >= 0 && data.km <= 100 &&
+        data.isInterchange is bool &&
+        data.isTerminus is bool &&
+        data.facilities is list && data.facilities.size() <= 5 &&
+        (data.facilities.size() == 0 || data.facilities[0] is string) &&
+        (!('mapLabel' in data) || (data.mapLabel is string && data.mapLabel.size() <= 80));
+    }
+
+    function isValidSchedule(data) {
+      return data.keys().hasAll(['lineId', 'name', 'corridor', 'lengthKm', 'peakFrequencyMin', 'offPeakFrequencyMin', 'operatingHours']) &&
+        data.keys().hasOnly(['lineId', 'name', 'corridor', 'lengthKm', 'peakFrequencyMin', 'offPeakFrequencyMin', 'operatingHours']) &&
+        data.lineId in ['red', 'blue', 'green'] &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+        data.corridor is string && data.corridor.size() >= 1 && data.corridor.size() <= 120 &&
+        data.lengthKm is number && data.lengthKm > 0 && data.lengthKm <= 100 &&
+        data.peakFrequencyMin is string && data.peakFrequencyMin.size() >= 1 && data.peakFrequencyMin.size() <= 30 &&
+        data.offPeakFrequencyMin is string && data.offPeakFrequencyMin.size() >= 1 && data.offPeakFrequencyMin.size() <= 30 &&
+        data.operatingHours is string && data.operatingHours.size() >= 1 && data.operatingHours.size() <= 50;
+    }
+
+    function isValidFareSlab(data) {
+      return data.keys().hasAll(['slabId', 'maxKm', 'label', 'fareInr']) &&
+        data.keys().hasOnly(['slabId', 'maxKm', 'label', 'fareInr']) &&
+        isValidId(data.slabId) &&
+        data.slabId.size() <= 40 &&
+        data.maxKm is number && data.maxKm >= 1 && data.maxKm <= 9999 &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 40 &&
+        data.fareInr is number && data.fareInr >= 1 && data.fareInr <= 500;
+    }
+
+    function isValidSavedRoute(data) {
+      return data.keys().hasAll(['userId', 'fromStation', 'toStation', 'distanceKm', 'estimatedMinutes', 'fareInr', 'isPeakHour', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'fromStation', 'toStation', 'distanceKm', 'estimatedMinutes', 'fareInr', 'isPeakHour', 'createdAt']) &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        data.fromStation is string && data.fromStation.size() >= 1 && data.fromStation.size() <= 80 &&
+        data.toStation is string && data.toStation.size() >= 1 && data.toStation.size() <= 80 &&
+        data.fromStation != data.toStation &&
+        data.distanceKm is number && data.distanceKm > 0 && data.distanceKm <= 100 &&
+        data.estimatedMinutes is number && data.estimatedMinutes > 0 && data.estimatedMinutes <= 300 &&
+        data.fareInr is number && data.fareInr >= 11 && data.fareInr <= 69 &&
+        data.isPeakHour is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'cardNumber', 'cardBalance', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'cardNumber', 'cardBalance', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.displayName is string && data.displayName.size() <= 80 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+        data.cardNumber is string && data.cardNumber.size() <= 12 && data.cardNumber.matches('^HM-[0-9]{4}$') &&
+        data.cardBalance is number && data.cardBalance >= 0 && data.cardBalance <= 50000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCardTransaction(data) {
+      return data.keys().hasAll(['userId', 'label', 'amount', 'txType', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'label', 'amount', 'txType', 'createdAt']) &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 120 &&
+        data.amount is number && data.amount >= -1000 && data.amount <= 10000 &&
+        data.txType in ['topup', 'fare'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidTicketBooking(data) {
+      return data.keys().hasAll(['userId', 'ticketCode', 'fromStation', 'toStation', 'passengers', 'distanceKm', 'durationMin', 'totalFare', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'ticketCode', 'fromStation', 'toStation', 'passengers', 'distanceKm', 'durationMin', 'totalFare', 'ticketType', 'status', 'createdAt']) &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        data.ticketCode is string && data.ticketCode.size() <= 20 && data.ticketCode.matches('^HM-[0-9]{6}$') &&
+        data.fromStation is string && data.fromStation.size() >= 1 && data.fromStation.size() <= 80 &&
+        data.toStation is string && data.toStation.size() >= 1 && data.toStation.size() <= 80 &&
+        data.fromStation != data.toStation &&
+        data.passengers is number && data.passengers >= 1 && data.passengers <= 6 &&
+        data.distanceKm is number && data.distanceKm > 0 && data.distanceKm <= 100 &&
+        data.durationMin is number && data.durationMin > 0 && data.durationMin <= 300 &&
+        data.totalFare is number && data.totalFare >= 11 && data.totalFare <= 1000 &&
+        (!('ticketType' in data) || data.ticketType in ['single', 'return', 'daypass']) &&
+        data.status in ['active', 'used', 'expired'] &&
+        data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // Public Metro Reference Collections (Admin-Only Writes)
+    // =========================================================================
+
+    match /stations/{stationId} {
+      allow get: if isValidId(stationId);
+      allow list: if request.query.limit <= 100;
+      allow create: if isAdmin() && isValidId(stationId) && isValidStation(incoming()) && incoming().id == stationId;
+      allow update: if isAdmin() && isValidId(stationId) && isValidStation(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(stationId);
+    }
+
+    match /schedules/{lineId} {
+      allow get: if isValidId(lineId);
+      allow list: if request.query.limit <= 20;
+      allow create: if isAdmin() && isValidId(lineId) && isValidSchedule(incoming()) && incoming().lineId == lineId;
+      allow update: if isAdmin() && isValidId(lineId) && isValidSchedule(incoming()) && incoming().lineId == existing().lineId;
+      allow delete: if isAdmin() && isValidId(lineId);
+    }
+
+    match /fares/{slabId} {
+      allow get: if isValidId(slabId);
+      allow list: if request.query.limit <= 30;
+      allow create: if isAdmin() && isValidId(slabId) && isValidFareSlab(incoming()) && incoming().slabId == slabId;
+      allow update: if isAdmin() && isValidId(slabId) && isValidFareSlab(incoming()) && incoming().slabId == existing().slabId;
+      allow delete: if isAdmin() && isValidId(slabId);
+    }
+
+    // =========================================================================
+    // User Profiles & Smart Card Subcollection (Strict PII Isolation)
+    // =========================================================================
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().cardNumber == existing().cardNumber &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            (
+              // Action: Recharge or Debit Smart Card Balance
+              incoming().diff(existing()).affectedKeys().hasOnly(['cardBalance', 'updatedAt']) ||
+              // Action: Update Profile Display Info
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+            )
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // Master Gate Subcollection: Smart Card Transactions
+      match /transactions/{txId} {
+        allow get: if isValidId(userId) && isValidId(txId) && (
+          isAdmin() ||
+          (isOwner(userId) && exists(/databases/$(database)/documents/users/$(userId)))
+        );
+        allow list: if isValidId(userId) && (
+          isAdmin() ||
+          (isOwner(userId) && resource.data.userId == request.auth.uid)
+        );
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(txId) &&
+          isOwner(userId) &&
+          isValidCardTransaction(incoming()) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(txId);
+      }
+    }
+
+    // =========================================================================
+    // Commuter Saved Routes (Owner-Scoped)
+    // =========================================================================
+
+    match /routes/{routeId} {
+      allow get: if isValidId(routeId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().userId == request.auth.uid)
+      );
+      allow list: if isAdmin() || (
+        isSignedIn() && resource.data.userId == request.auth.uid
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(routeId) &&
+        isValidSavedRoute(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() &&
+        isValidId(routeId) &&
+        (isAdmin() || existing().userId == request.auth.uid);
+    }
+
+    // =========================================================================
+    // QR E-Ticket Bookings (Owner-Scoped + Terminal State Locking)
+    // =========================================================================
+
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().userId == request.auth.uid)
+      );
+      allow list: if isAdmin() || (
+        isSignedIn() && resource.data.userId == request.auth.uid
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(bookingId) &&
+        isValidTicketBooking(incoming()) &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(bookingId) &&
+        isValidTicketBooking(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().ticketCode == existing().ticketCode &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          (
+            existing().userId == request.auth.uid &&
+            existing().status == 'active' &&
+            incoming().status in ['used', 'expired'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(bookingId);
+    }
+
+    // =========================================================================
+    // Admin Role Lookup Collection (Server/Console Provisioned Only)
+    // =========================================================================
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,330 @@
+{
+  "entities": {
+    "MetroStation": {
+      "title": "MetroStation",
+      "description": "Official Hyderabad Metro station node on Red, Blue, or Green corridor",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "lineId": {
+          "type": "string",
+          "enum": ["red", "blue", "green"]
+        },
+        "stationNo": {
+          "type": "number"
+        },
+        "km": {
+          "type": "number"
+        },
+        "isInterchange": {
+          "type": "boolean"
+        },
+        "isTerminus": {
+          "type": "boolean"
+        },
+        "facilities": {
+          "type": "array",
+          "description": "Up to 5 transit facility identifiers"
+        },
+        "mapLabel": {
+          "type": "string",
+          "maxLength": 80
+        }
+      },
+      "required": ["id", "name", "lineId", "stationNo", "km", "isInterchange", "isTerminus", "facilities"]
+    },
+    "MetroSchedule": {
+      "title": "MetroSchedule",
+      "description": "Corridor operating hours and peak/off-peak train frequencies",
+      "type": "object",
+      "properties": {
+        "lineId": {
+          "type": "string",
+          "enum": ["red", "blue", "green"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "corridor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "lengthKm": {
+          "type": "number"
+        },
+        "peakFrequencyMin": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "offPeakFrequencyMin": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "operatingHours": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        }
+      },
+      "required": [
+        "lineId",
+        "name",
+        "corridor",
+        "lengthKm",
+        "peakFrequencyMin",
+        "offPeakFrequencyMin",
+        "operatingHours"
+      ]
+    },
+    "MetroFareSlab": {
+      "title": "MetroFareSlab",
+      "description": "HMRL distance-based fare slab",
+      "type": "object",
+      "properties": {
+        "slabId": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "maxKm": {
+          "type": "number"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "fareInr": {
+          "type": "number"
+        }
+      },
+      "required": ["slabId", "maxKm", "label", "fareInr"]
+    },
+    "SavedRoute": {
+      "title": "SavedRoute",
+      "description": "Commuter saved metro route with distance, duration, and fare",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromStation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "toStation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "distanceKm": {
+          "type": "number"
+        },
+        "estimatedMinutes": {
+          "type": "number"
+        },
+        "fareInr": {
+          "type": "number"
+        },
+        "isPeakHour": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "fromStation",
+        "toStation",
+        "distanceKm",
+        "estimatedMinutes",
+        "fareInr",
+        "isPeakHour",
+        "createdAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private commuter profile and Smart Metro Card balance",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "cardNumber": {
+          "type": "string",
+          "maxLength": 12,
+          "pattern": "^HM-[0-9]{4}$"
+        },
+        "cardBalance": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "cardNumber", "cardBalance", "createdAt", "updatedAt"]
+    },
+    "CardTransaction": {
+      "title": "CardTransaction",
+      "description": "Smart Metro Card recharge or trip debit entry",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "amount": {
+          "type": "number"
+        },
+        "txType": {
+          "type": "string",
+          "enum": ["topup", "fare"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "label", "amount", "txType", "createdAt"]
+    },
+    "TicketBooking": {
+      "title": "TicketBooking",
+      "description": "QR E-Ticket booking for a metro journey",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ticketCode": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^HM-[0-9]{6}$"
+        },
+        "fromStation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "toStation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "passengers": {
+          "type": "number"
+        },
+        "distanceKm": {
+          "type": "number"
+        },
+        "durationMin": {
+          "type": "number"
+        },
+        "totalFare": {
+          "type": "number"
+        },
+        "ticketType": {
+          "type": "string",
+          "enum": ["single", "return", "daypass"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "used", "expired"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "ticketCode",
+        "fromStation",
+        "toStation",
+        "passengers",
+        "distanceKm",
+        "durationMin",
+        "totalFare",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/stations/{stationId}": {
+      "schema": { "$ref": "#/entities/MetroStation" },
+      "description": "Official Hyderabad Metro stations across Red, Blue, and Green corridors"
+    },
+    "/schedules/{lineId}": {
+      "schema": { "$ref": "#/entities/MetroSchedule" },
+      "description": "Metro line schedules, operating hours, and peak/off-peak frequencies"
+    },
+    "/fares/{slabId}": {
+      "schema": { "$ref": "#/entities/MetroFareSlab" },
+      "description": "Official HMRL distance-based fare slabs"
+    },
+    "/routes/{routeId}": {
+      "schema": { "$ref": "#/entities/SavedRoute" },
+      "description": "Commuter-saved metro routes scoped to the authenticated user"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private commuter profile and Smart Metro Card balance"
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/CardTransaction" },
+      "description": "Smart Metro Card top-up and trip history subcollection"
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/TicketBooking" },
+      "description": "Commuter QR E-Ticket bookings"
+    }
+  }
+}
